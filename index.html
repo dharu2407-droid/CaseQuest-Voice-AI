@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CaseQuest Voice – AI Investigation Assistant</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --card: #ffffff;
+      --muted: #64748b;
+      --text: #0f172a;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --ok: #047857;
+      --ok-soft: #ecfdf5;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f1f5f9;
+      color: var(--text);
+    }
+    .banner {
+      background: var(--warn-soft);
+      color: #78350f;
+      border-bottom: 1px solid #fcd34d;
+      padding: 10px 16px;
+      font-size: 13px;
+      text-align: center;
+      font-weight: 600;
+    }
+    header {
+      background: var(--bg);
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; }
+    .controls-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, button {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.mic {
+      background: #dc2626;
+      color: #fff;
+      border: none;
+      font-weight: 700;
+    }
+    button.secondary {
+      background: #fff;
+      color: var(--text);
+      font-weight: 600;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 0 16px 40px;
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 18px;
+    }
+    @media (max-width: 900px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .card h2 { margin: 0 0 10px; font-size: 16px; }
+    .steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .step-pill {
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: #e2e8f0;
+      color: #334155;
+      font-weight: 600;
+    }
+    .step-pill.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    textarea, input[type="text"] {
+      width: 100%;
+      font: inherit;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      margin-top: 6px;
+      margin-bottom: 10px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-ok { background: var(--ok-soft); color: var(--ok); }
+    .badge-warn { background: var(--warn-soft); color: var(--warn); }
+    .box-confirmed {
+      background: var(--ok-soft);
+      border: 1px solid #a7f3d0;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    .box-ai {
+      background: var(--accent-soft);
+      border: 1px solid #bfdbfe;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    .case-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .case-item:hover { background: #f8fafc; }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.65);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      max-width: 760px;
+      width: 100%;
+      max-height: 88vh;
+      overflow: auto;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .small { font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    PROTOTYPE DEMO MODE: Mock sample data only. Not connected to real police databases, FIR records, or official systems. AI never makes final accusations.
+  </div>
+
+  <header>
+    <div>
+      <h1>CaseQuest Voice – AI Investigation Assistant</h1>
+      <p>Voice-first field documentation for Tamil, English, Hindi &amp; mixed Tanglish/Hinglish workflows</p>
+    </div>
+    <div class="controls-top">
+      <select id="langSelect" aria-label="Select Language">
+        <option value="en-IN">English (India)</option>
+        <option value="ta-IN">தமிழ் / Tanglish</option>
+        <option value="hi-IN">हिन्दी / Hinglish</option>
+      </select>
+      <button class="mic" id="micBtn" type="button">🎤 Tap to Speak</button>
+      <button class="secondary" id="replayBtn" type="button">🔊 Replay Audio</button>
+      <button class="secondary" id="noisyBtn" type="button">⚠️ Test Noisy Audio</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <main>
+      <section class="card">
+        <div class="steps" id="stepBar">
+          <span class="step-pill active" data-step="1">1. Welcome</span>
+          <span class="step-pill" data-step="2">2. Create Case</span>
+          <span class="step-pill" data-step="3">3. Incident</span>
+          <span class="step-pill" data-step="4">4. Witness</span>
+          <span class="step-pill" data-step="5">5. Analysis</span>
+          <span class="step-pill" data-step="6">6. Final Report</span>
+        </div>
+
+        <div id="assistantPrompt" class="box-ai">
+          <strong>Assistant:</strong> Welcome to CaseQuest Voice. You can describe a new incident or continue an existing case. Which language would you prefer?
+        </div>
+
+        <div id="confidenceBox" class="box-confirmed" style="display:none; background:#fffbeb; border-color:#f59e0b;">
+          <div><strong>Unclear audio detected. Did you mean this?</strong></div>
+          <input type="text" id="confidenceEdit" />
+          <div class="row">
+            <button class="primary" id="confirmTranscriptBtn" type="button">Confirm &amp; Save</button>
+            <button class="secondary" id="repeatPromptBtn" type="button">Ask to Repeat</button>
+          </div>
+        </div>
+
+        <label for="liveTranscript"><strong>Live / Editable Transcript &amp; Field Input</strong></label>
+        <textarea id="liveTranscript" rows="3" placeholder="Speak or type incident details, witness statement, or question..."></textarea>
+
+        <div class="row">
+          <button class="primary" id="newCaseBtn" type="button">Create a New Case</button>
+          <button class="primary" id="saveIncidentBtn" type="button">Save Incident Details</button>
+          <button class="secondary" id="saveWitnessBtn" type="button">Save Witness Statement</button>
+          <button class="secondary" id="askAiBtn" type="button">Analyze / Ask AI</button>
+          <button class="primary" id="reportBtn" type="button">Generate Final Report</button>
+        </div>
+
+        <p class="small" style="margin-top:12px;"><strong>Quick Field Samples (for demo testing):</strong></p>
+        <div class="row">
+          <button class="secondary" type="button" onclick="loadSample('theft')">Sample: Bike Theft (Tanglish)</button>
+          <button class="secondary" type="button" onclick="loadSample('accident')">Sample: Road Incident (English)</button>
+          <button class="secondary" type="button" onclick="loadSample('dispute')">Sample: Property Dispute (Hinglish)</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Extracted Case Details &amp; Witness Statements</h2>
+        <div class="box-confirmed">
+          <span class="badge badge-ok">Confirmed Information</span>
+          <div id="confirmedFields" style="margin-top:8px;">No case selected yet.</div>
+        </div>
+        <div id="witnessList"></div>
+      </section>
+
+      <section class="card">
+        <h2>Case Analysis: Confirmed Facts vs. AI Verification Leads</h2>
+        <div id="analysisOutput">
+          <p class="small">Ask questions like "What additional evidence is needed?" or "Summarize this case." Suggestions are non-accusatory leads for officer verification.</p>
+        </div>
+      </section>
+    </main>
+
+    <aside>
+      <section class="card">
+        <h2>Sample &amp; Saved Cases (Mock Data)</h2>
+        <div id="caseHistoryList"></div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="modal-backdrop" id="reportModal">
+    <div class="modal">
+      <h2>Structured Investigation Report (Draft)</h2>
+      <p class="small">Review and edit before printing/saving as PDF or downloading. No suspect accusations are made.</p>
+      <textarea id="reportText" rows="16"></textarea>
+      <div class="row">
+        <button class="primary" type="button" onclick="window.print()">Print / Save PDF</button>
+        <button class="secondary" type="button" id="downloadTxtBtn">Download .TXT</button>
+        <button class="secondary" type="button" id="closeModalBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      cases: [
+        {
+          id: "CQ-2026-101",
+          title: "Two-Wheeler Theft near Gandhi Park",
+          date: "2026-11-28",
+          location: "Gandhi Park Main Gate, Coimbatore",
+          type: "Vehicle Theft",
+          description: "Complainant reported parked blue scooter missing around 19:30 near east gate.",
+          witnesses: [
+            { name: "Witness 1 (Tea Stall)", text: "Saw two youths pushing a blue scooter towards side lane around 19:20.", verified: true }
+          ]
+        },
+        {
+          id: "CQ-2026-102",
+          title: "Minor Traffic Collision at Ring Road",
+          date: "2026-11-29",
+          location: "Ring Road Junction, Sector 4",
+          type: "Road Traffic Incident",
+          description: "Auto-rickshaw and delivery van collided at junction; no major injuries reported initially.",
+          witnesses: []
+        }
+      ],
+      activeCaseId: "CQ-2026-101",
+      lastAudioText: "",
+      currentStep: 1
+    };
+
+    function speak(text) {
+      state.lastAudioText = text;
+      const promptEl = document.getElementById("assistantPrompt");
+      promptEl.innerHTML = "<strong>Assistant:</strong> " + escapeHtml(text);
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = document.getElementById("langSelect").value;
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    function setStep(step) {
+      state.currentStep = step;
+      document.querySelectorAll(".step-pill").forEach(el => {
+        el.classList.toggle("active", Number(el.dataset.step) === step);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+    }
+
+    function getActiveCase() {
+      return state.cases.find(c => c.id === state.activeCaseId) || state.cases[0];
+    }
+
+    function renderAll() {
+      const c = getActiveCase();
+      const missing = [];
+      if (!c.date) missing.push("Incident Date");
+      if (!c.location) missing.push("Location");
+      if (!c.type) missing.push("Incident Type");
+
+      document.getElementById("confirmedFields").innerHTML = `
+        <p><strong>Case ID:</strong> ${escapeHtml(c.id)} — ${escapeHtml(c.title)}</p>
+        <p><strong>Date:</strong> ${escapeHtml(c.date || "Missing")} | <strong>Location:</strong> ${escapeHtml(c.location || "Missing")} | <strong>Type:</strong> ${escapeHtml(c.type || "Missing")}</p>
+        <p><strong>Recorded Description:</strong> ${escapeHtml(c.description || "None yet")}</p>
+        <p><span class="badge badge-warn">Missing Details</span> ${missing.length ? missing.join(", ") : "None flagged"}</p>
+      `;
+
+      const wDiv = document.getElementById("witnessList");
+      if (!c.witnesses.length) {
+        wDiv.innerHTML = `<p class="small">No witness statements recorded yet. Would you like to record a witness statement?</p>`;
+      } else {
+        wDiv.innerHTML = c.witnesses.map((w, idx) => `
+          <div class="case-item">
+            <div><strong>${escapeHtml(w.name)}</strong> <span class="badge ${w.verified ? "badge-ok" : "badge-warn"}">${w.verified ? "Confirmed by Officer" : "Unconfirmed Draft"}</span></div>
+            <p style="margin:6px 0;">${escapeHtml(w.text)}</p>
+            <button class="secondary" type="button" onclick="toggleWitness(${idx})">${w.verified ? "Mark Unconfirmed" : "Confirm Statement"}</button>
+          </div>
+        `).join("");
+      }
+
+      document.getElementById("caseHistoryList").innerHTML = state.cases.map(item => `
+        <div class="case-item" onclick="selectCase('${item.id}')">
+          <strong>${escapeHtml(item.id)}</strong> — ${escapeHtml(item.title)}<br/>
+          <span class="small">${escapeHtml(item.type || "General")} • ${escapeHtml(item.location || "Location pending")}</span>
+        </div>
+      `).join("");
+    }
+
+    window.selectCase = function(id) {
+      state.activeCaseId = id;
+      setStep(3);
+      renderAll();
+      speak("Loaded case " + id + ". You can add incident details or record a witness statement.");
+    };
+
+    window.toggleWitness = function(idx) {
+      const c = getActiveCase();
+      c.witnesses[idx].verified = !c.witnesses[idx].verified;
+      renderAll();
+    };
+
+    window.loadSample = function(kind) {
+      const ta = document.getElementById("liveTranscript");
+      if (kind === "theft") {
+        ta.value = "Nethu night 8.30 kitta Anna Nagar bus stand pakkathula en bike miss aagiduchu, location Anna Nagar bus stand.";
+      } else if (kind === "accident") {
+        ta.value = "On 2026-11-30 at MG Road signal, two cars brushed near the pedestrian crossing; CCTV cameras are visible on the pole.";
+      } else {
+        ta.value = "Kal sham ko market lane ke paas boundary wall ko lekar vivad hua tha, witness shopkeeper wahan tha.";
+      }
+      setStep(3);
+    };
+
+    function extractFields(text) {
+      const dateMatch = text.match(/\b(20\d{2}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b/);
+      let type = "";
+      const lower = text.toLowerCase();
+      if (lower.includes("bike") || lower.includes("scooter") || lower.includes("theft") || lower.includes("miss")) type = "Theft / Missing Vehicle";
+      else if (lower.includes("accident") || lower.includes("car") || lower.includes("collision") || lower.includes("road")) type = "Road Incident";
+      else if (lower.includes("dispute") || lower.includes("vivad") || lower.includes("wall") || lower.includes("fight")) type = "Local Dispute";
+
+      let location = "";
+      const locMatch = text.match(/(?:location|near|at|pakkathula|ke paas)\s+([A-Za-z0-9\s,.-]{3,40})/i);
+      if (locMatch) location = locMatch[1].trim();
+
+      return { date: dateMatch ? dateMatch[0] : "", type, location };
+    }
+
+    document.getElementById("newCaseBtn").addEventListener("click", () => {
+      setStep(2);
+      const id = "CQ-2026-" + Math.floor(200 + Math.random() * 799);
+      const newCase = {
+        id,
+        title: "New Field Case (" + id + ")",
+        date: "",
+        location: "",
+        type: "",
+        description: "",
+        witnesses: []
+      };
+      state.cases.unshift(newCase);
+      state.activeCaseId = id;
+      renderAll();
+      setStep(3);
+      speak("Please describe the incident.");
+    });
+
+    document.getElementById("saveIncidentBtn").addEventListener("click", () => {
+      const text = document.getElementById("liveTranscript").value.trim();
+      if (!text) return;
+      const c = getActiveCase();
+      const ext = extractFields(text);
+      c.description = (c.description ? c.description + " " : "") + text;
+      if (ext.date) c.date = ext.date;
+      if (ext.location) c.location = ext.location;
+      if (ext.type) c.type = ext.type;
+      setStep(4);
+      renderAll();
+      const missing = [];
+      if (!c.date) missing.push("date");
+      if (!c.location) missing.push("location");
+      const followUp = missing.length ? ` Missing ${missing.join(" and ")}.` : "";
+      speak("Incident saved." + followUp + " Would you like to record a witness statement?");
+    });
+
+    document.getElementById("saveWitnessBtn").addEventListener("click", () => {
+      const text = document.getElementById("liveTranscript").value.trim();
+      if (!text) return;
+      const c = getActiveCase();
+      c.witnesses.push({
+        name: "Witness " + (c.witnesses.length + 1),
+        text,
+        verified: false
+      });
+      setStep(5);
+      renderAll();
+      speak("Witness statement saved as draft. Please review and confirm accuracy.");
+    });
+
+    document.getElementById("askAiBtn").addEventListener("click", () => {
+      setStep(5);
+      const c = getActiveCase();
+      const q = document.getElementById("liveTranscript").value.trim() || "Summarize this case and list evidence to check.";
+      const gaps = [];
+      if (!c.date) gaps.push("Exact incident date/time is not confirmed.");
+      if (!c.location) gaps.push("Exact landmark/address needs verification.");
+      if (!c.witnesses.length) gaps.push("No witness statement recorded yet.");
+
+      const responseText = `For case ${c.id}, confirmed details are recorded above. Possible verification leads include checking nearby CCTV cameras, collecting timestamped statements, and verifying missing fields.`;
+      document.getElementById("analysisOutput").innerHTML = `
+        <p><strong>Query:</strong> ${escapeHtml(q)}</p>
+        <div class="box-confirmed">
+          <strong>Confirmed Facts (From Officer Input):</strong>
+          <p style="margin:6px 0 0;">${escapeHtml(c.description || "No incident narrative recorded yet.")}</p>
+        </div>
+        <div class="box-ai">
+          <strong>AI Suggestions &amp; Verification Leads (Non-Accusatory):</strong>
+          <ul style="margin:6px 0 0; padding-left:18px;">
+            <li>Check nearby public/shop CCTV footage around the reported scene.</li>
+            <li>Cross-check witness timelines for any differing timestamps.</li>
+            ${gaps.map(g => `<li>Missing info to verify: ${escapeHtml(g)}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+      speak(responseText);
+    });
+
+    document.getElementById("reportBtn").addEventListener("click", () => {
+      setStep(6);
+      const c = getActiveCase();
+      const wText = c.witnesses.length
+        ? c.witnesses.map((w, i) => `${i + 1}. ${w.name} [${w.verified ? "Confirmed" : "Unconfirmed"}]: ${w.text}`).join("\n")
+        : "None recorded.";
+
+      document.getElementById("reportText").value =
+`CASEQUEST VOICE – STRUCTURED INVESTIGATION SUMMARY (PROTOTYPE DRAFT)
+Disclaimer: Mock/prototype data only. No official database link. Does not accuse any suspect.
+
+Case ID: ${c.id}
+Title: ${c.title}
+Date: ${c.date || "Not specified"}
+Location: ${c.location || "Not specified"}
+Incident Type: ${c.type || "Not specified"}
+
+1. CONFIRMED INCIDENT DESCRIPTION
+${c.description || "Not recorded"}
+
+2. RECORDED WITNESS STATEMENTS
+${wText}
+
+3. MISSING INFORMATION / GAPS TO VERIFY
+- Date: ${c.date ? "Provided" : "Missing"}
+- Location: ${c.location ? "Provided" : "Missing"}
+- Incident Type: ${c.type ? "Provided" : "Missing"}
+
+4. SUGGESTED INVESTIGATION STEPS (FOR OFFICER DISCRETION)
+- Verify scene details, timestamps, and any nearby CCTV or physical clues.
+- Confirm unverified witness statements and follow up on missing fields.`;
+
+      document.getElementById("reportModal").classList.add("open");
+    });
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      document.getElementById("reportModal").classList.remove("open");
+    });
+
+    document.getElementById("downloadTxtBtn").addEventListener("click", () => {
+      const c = getActiveCase();
+      const blob = new Blob([document.getElementById("reportText").value], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${c.id}-report.txt`;
+      a.click();
+    });
+
+    document.getElementById("replayBtn").addEventListener("click", () => {
+      if (state.lastAudioText) speak(state.lastAudioText);
+      else speak("Welcome to CaseQuest Voice. You can describe a new incident or continue an existing case. Which language would you prefer?");
+    });
+
+    document.getElementById("noisyBtn").addEventListener("click", () => {
+      const current = document.getElementById("liveTranscript").value.trim() || "Anna Nagar bus stand near scooter miss";
+      document.getElementById("confidenceBox").style.display = "block";
+      document.getElementById("confidenceEdit").value = current;
+      speak("Unclear audio detected. Did you mean this?");
+    });
+
+    document.getElementById("confirmTranscriptBtn").addEventListener("click", () => {
+      document.getElementById("liveTranscript").value = document.getElementById("confidenceEdit").value;
+      document.getElementById("confidenceBox").style.display = "none";
+      speak("Transcript confirmed.");
+    });
+
+    document.getElementById("repeatPromptBtn").addEventListener("click", () => {
+      document.getElementById("confidenceBox").style.display = "none";
+      speak("Please repeat the affected sentence clearly.");
+    });
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    document.getElementById("micBtn").addEventListener("click", () => {
+      if (!SpeechRec) {
+        speak("Speech recognition is not supported in this browser. Please use the text box or sample buttons.");
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = document.getElementById("langSelect").value;
+      rec.interimResults = false;
+      rec.onresult = (e) => {
+        const transcript = e.results[0][0].transcript;
+        const confidence = e.results[0][0].confidence || 0.8;
+        if (confidence < 0.6) {
+          document.getElementById("confidenceBox").style.display = "block";
+          document.getElementById("confidenceEdit").value = transcript;
+          speak("Unclear audio detected. Did you mean this?");
+        } else {
+          document.getElementById("liveTranscript").value = transcript;
+          speak("Captured: " + transcript);
+        }
+      };
+      rec.onerror = () => {
+        speak("Microphone permission denied or unavailable. You can type or use sample inputs.");
+      };
+      rec.start();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
